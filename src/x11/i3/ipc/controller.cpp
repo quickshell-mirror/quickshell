@@ -306,11 +306,21 @@ void I3IpcController::handleWorkspaceEvent(I3IpcEvent* event) {
 
 		if (workspace != nullptr) {
 			auto data = event->mData["current"].toObject().toVariantMap();
+			auto wasFocused = workspace == this->bFocusedWorkspace.value();
 
 			workspace->updateFromObject(data);
+
+			// Focus follows a moved workspace without a focus event.
+			if (wasFocused && workspace->bindableMonitor().value()) {
+				auto* monitor = workspace->bindableMonitor().value();
+				monitor->setActiveWorkspace(workspace);
+				this->setFocusedMonitor(monitor);
+			}
 		} else {
 			qCWarning(logI3Ipc) << "Workspace" << name << "doesn't exist";
 		}
+
+		if (change == "move") this->refreshMonitors();
 	} else if (change == "reload") {
 		qCInfo(logI3Ipc) << "Refreshing Workspaces...";
 		this->refreshWorkspaces();
