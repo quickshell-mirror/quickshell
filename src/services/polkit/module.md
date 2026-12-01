@@ -29,7 +29,7 @@ If none is queued, a request starts processing right away.
 Otherwise, it will wait until prior requests are done.
 
 A request starts by emitting the @@Quickshell.Services.Polkit.PolkitAgent.authenticationRequestStarted signal.
-At this point, information like the action to be performed and permitted users that can authenticate is available.
+At this point, information like the action to be performed, the permitted users that can authenticate and the request's @@Quickshell.Services.Polkit.AuthFlow.details is available.
 
 An authentication *session* for the request is immediately started, which internally starts a PAM conversation that is likely to prompt for user input.
 * Additional prompts may be shared with the user by way of the @@Quickshell.Services.Polkit.AuthFlow.supplementaryMessageChanged / @@Quickshell.Services.Polkit.AuthFlow.supplementaryIsErrorChanged signals and the @@Quickshell.Services.Polkit.AuthFlow.supplementaryMessage and @@Quickshell.Services.Polkit.AuthFlow.supplementaryIsError properties. A common message might be 'Please input your password'.

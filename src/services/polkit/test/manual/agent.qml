@@ -1,3 +1,6 @@
+// Run with `quickshell -p agent.qml` while no other polkit agent is registered for
+// the session, then trigger a request, e.g. `pkexec true`. The details line should
+// show `polkit.caller-pid` and `polkit.subject-pid`.
 import Quickshell
 import Quickshell.Services.Polkit
 import QtQuick
@@ -26,6 +29,14 @@ Scope {
 				text: polkitAgent.flow?.message || "<no message>"
 				wrapMode: Text.Wrap
 				font.bold: true
+			}
+
+			Label {
+				Layout.fillWidth: true
+				text: JSON.stringify(polkitAgent.flow?.details ?? {})
+				textFormat: Text.PlainText
+				wrapMode: Text.WrapAnywhere
+				opacity: 0.8
 			}
 
 			Label {

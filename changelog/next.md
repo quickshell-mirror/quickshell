@@ -1,3 +1,7 @@
+## New Features
+
+- Added `AuthFlow.details`, exposing the details of a Polkit authentication request.
+
 ## Other Changes
 
 - `SystemTrayItem.activate()` now forwards Wayland activation tokens to applications.

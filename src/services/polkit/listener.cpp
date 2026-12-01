@@ -11,8 +11,10 @@
 #include <polkit/polkit.h>
 #include <polkit/polkittypes.h>
 #include <polkitagent/polkitagent.h>
+#include <qcontainerfwd.h>
 #include <qlogging.h>
 #include <qloggingcategory.h>
+#include <span>
 #include <unistd.h>
 
 #include "../../core/logcat.hpp"
@@ -139,6 +141,23 @@ void qs_polkit_agent_unregister(QsPolkitAgent* agent) {
 	}
 }
 
+// A request that carries no details gives an empty map.
+static QVariantMap details_to_map(PolkitDetails* details) {
+	QVariantMap map;
+	if (details == nullptr) return map;
+
+	// The array is ours to free. It is null when there are no keys.
+	auto** keys = polkit_details_get_keys(details);
+	if (keys == nullptr) return map;
+
+	for (const auto* key: std::span(keys, g_strv_length(keys))) {
+		map.insert(QString::fromUtf8(key), QString::fromUtf8(polkit_details_lookup(details, key)));
+	}
+
+	g_strfreev(keys);
+	return map;
+}
+
 static void authentication_cancelled_cb(GCancellable* /*unused*/, gpointer userData) {
 	auto* request = static_cast<qs::service::polkit::AuthRequest*>(userData);
 	request->cb->cancelAuthentication(request);
@@ -149,7 +168,7 @@ static void initiate_authentication(
     const gchar* actionId,
     const gchar* message,
     const gchar* iconName,
-    PolkitDetails* /*unused*/,
+    PolkitDetails* details,
     const gchar* cookie,
     GList* identities,
     GCancellable* cancellable,
@@ -180,6 +199,7 @@ static void initiate_authentication(
 	    .actionId = QString::fromUtf8(actionId),
 	    .message = QString::fromUtf8(message),
 	    .iconName = QString::fromUtf8(iconName),
+	    .details = details_to_map(details),
 	    .cookie = QString::fromUtf8(cookie),
 	    .identities = std::move(identityVector),
 

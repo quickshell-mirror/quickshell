@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qcontainerfwd.h>
 #include <qobject.h>
 #include <qproperty.h>
 #include <qqmlintegration.h>
@@ -34,6 +35,21 @@ class AuthFlow
 	///
 	/// This is a machine-readable identifier.
 	Q_PROPERTY(QString actionId READ actionId CONSTANT);
+
+	/// Additional details of the request, as a map of string keys to string values.
+	/// The map is empty when the request has none.
+	///
+	/// PolKit may add `polkit.caller-pid`, the process that asked for the authorization
+	/// check, and `polkit.subject-pid`, the process the check is about. Their values are
+	/// process IDs written as decimal text. When a program is run with `pkexec`, the caller
+	/// is `pkexec` itself and the subject is the process that started it. Either key may be
+	/// missing, so check before use.
+	///
+	/// > [!WARNING] These values name a process, they do not vouch for it. A process ID
+	/// > can be reused once the process exits, a requester can choose the subject among
+	/// > the user's own processes, and a process controls what `/proc` shows for it.
+	/// > Present anything derived from them as unverified.
+	Q_PROPERTY(QVariantMap details READ details CONSTANT);
 
 	/// A cookie that identifies this authentication request.
 	///
@@ -99,6 +115,7 @@ public:
 	[[nodiscard]] const QString& message() const { return this->mRequest->message; };
 	[[nodiscard]] const QString& iconName() const { return this->mRequest->iconName; };
 	[[nodiscard]] const QString& actionId() const { return this->mRequest->actionId; };
+	[[nodiscard]] const QVariantMap& details() const { return this->mRequest->details; };
 	[[nodiscard]] const QString& cookie() const { return this->mRequest->cookie; };
 	[[nodiscard]] const QList<Identity*>& identities() const { return this->mIdentities; };
 
