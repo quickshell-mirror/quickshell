@@ -372,7 +372,7 @@ private:
 	void cancelAsync();
 	void loadSync();
 	void saveSync();
-	void updateState(FileViewState& newState);
+	void updateState(FileViewState& newState, bool isWrite = false);
 	void updatePath();
 	void updateWatchedFiles();
 	void onWatchedFileChanged();
@@ -381,7 +381,7 @@ private:
 	[[nodiscard]] bool shouldBlockRead() const;
 	[[nodiscard]] FileViewReader* liveReader() const;
 	[[nodiscard]] FileViewWriter* liveWriter() const;
-	[[nodiscard]] const FileViewData& writeCmpData() const;
+	[[nodiscard]] const FileViewData* writeCmpData() const;
 
 	FileViewState state;
 	FileViewData writeData;
