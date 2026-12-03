@@ -1,6 +1,7 @@
 #pragma once
 
 #include <qcontainerfwd.h>
+#include <qdbusservicewatcher.h>
 #include <qhash.h>
 #include <qobject.h>
 #include <qproperty.h>
@@ -38,12 +39,15 @@ private slots:
 	onInterfacesAdded(const QDBusObjectPath& path, const DBusObjectManagerInterfaces& interfaces);
 	void onInterfacesRemoved(const QDBusObjectPath& path, const QStringList& interfaces);
 	void updateDefaultAdapter();
+	void onServiceRegistered();
+	void onServiceUnregistered();
 
 private:
 	explicit Bluez();
 	void init();
 
 	qs::dbus::DBusObjectManager* objectManager = nullptr;
+	QDBusServiceWatcher serviceWatcher;
 	QHash<QString, BluetoothAdapter*> mAdapterMap;
 	QHash<QString, BluetoothDevice*> mDeviceMap;
 	ObjectModel<BluetoothAdapter> mAdapters {this};

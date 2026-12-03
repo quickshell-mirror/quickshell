@@ -1,8 +1,10 @@
 #include "bluez.hpp"
 
+#include <qalgorithms.h>
 #include <qcontainerfwd.h>
 #include <qdbusconnection.h>
 #include <qdbusextratypes.h>
+#include <qdbusservicewatcher.h>
 #include <qlogging.h>
 #include <qloggingcategory.h>
 #include <qobject.h>
@@ -58,10 +60,52 @@ void Bluez::init() {
 	    &Bluez::onInterfacesRemoved
 	);
 
+	// clang-format off
+	QObject::connect(&this->serviceWatcher, &QDBusServiceWatcher::serviceRegistered, this, &Bluez::onServiceRegistered);
+	QObject::connect(&this->serviceWatcher, &QDBusServiceWatcher::serviceUnregistered, this, &Bluez::onServiceUnregistered);
+	// clang-format on
+
+	this->serviceWatcher.setWatchMode(
+	    QDBusServiceWatcher::WatchForUnregistration | QDBusServiceWatcher::WatchForRegistration
+	);
+
+	this->serviceWatcher.addWatchedService("org.bluez");
+	this->serviceWatcher.setConnection(bus);
+
 	if (!this->objectManager->setInterface("org.bluez", "/", bus)) {
-		qCDebug(logBluetooth) << "BlueZ is not running. Bluetooth integration will not work.";
-		return;
+		qCDebug(logBluetooth) << "BlueZ is not running. Waiting for it to start.";
 	}
+}
+
+void Bluez::onServiceRegistered() {
+	qCDebug(logBluetooth) << "BlueZ started, connecting";
+	this->objectManager->setInterface("org.bluez", "/", QDBusConnection::systemBus());
+}
+
+void Bluez::onServiceUnregistered() {
+	qCDebug(logBluetooth) << "BlueZ stopped, dropping all adapters and devices";
+
+	auto devices = this->mDevices.valueList();
+	auto adapters = this->mAdapters.valueList();
+
+	for (auto* device: devices) {
+		if (auto* adapter = device->adapter()) {
+			adapter->devices()->removeObject(device);
+		}
+
+		this->mDevices.removeObject(device);
+	}
+
+	for (auto* adapter: adapters) {
+		this->mAdapters.removeObject(adapter);
+	}
+
+	this->mDeviceMap.clear();
+	this->mAdapterMap.clear();
+	this->updateDefaultAdapter();
+
+	qDeleteAll(devices);
+	qDeleteAll(adapters);
 }
 
 void Bluez::onInterfacesAdded(
