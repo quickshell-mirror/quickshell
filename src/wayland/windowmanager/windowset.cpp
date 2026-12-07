@@ -11,6 +11,7 @@
 #include "../../windowmanager/screenprojection.hpp"
 #include "../../windowmanager/windowmanager.hpp"
 #include "../../windowmanager/windowset.hpp"
+#include "../output_tracking.hpp"
 #include "ext_workspace.hpp"
 
 namespace qs::wm::wayland {
@@ -241,12 +242,15 @@ void WlWindowset::setProjection(WindowsetProjection* projection) {
 WlWindowsetProjection::WlWindowsetProjection(WindowsetManager* manager, impl::WorkspaceGroup* impl)
     : WindowsetProjection(manager)
     , impl(impl) {
+	// Screens may resolve after the commit that announced their outputs.
+	// clang-format off
+	QObject::connect(&impl->screens, &qs::wayland::WlOutputTracker::screenAdded, this, &WlWindowsetProjection::commitImpl);
+	QObject::connect(&impl->screens, &qs::wayland::WlOutputTracker::screenRemoved, this, &WlWindowsetProjection::commitImpl);
+	// clang-format on
+
 	this->commitImpl();
 }
 
-void WlWindowsetProjection::commitImpl() {
-	// TODO: will not commit the correct screens if missing qt repr at commit time
-	this->bQScreens = this->impl->screens.screens();
-}
+void WlWindowsetProjection::commitImpl() { this->bQScreens = this->impl->screens.screens(); }
 
 } // namespace qs::wm::wayland

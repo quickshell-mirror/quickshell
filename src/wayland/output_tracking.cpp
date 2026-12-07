@@ -53,9 +53,9 @@ void WlOutputTracker::removeOutput(::wl_output* output) {
 		if (this->mOutputs.isEmpty()) {
 			QObject::disconnect(
 			    static_cast<QGuiApplication*>(QGuiApplication::instance()), // NOLINT
-			    nullptr,
+			    &QGuiApplication::screenAdded,
 			    this,
-			    nullptr
+			    &WlOutputTracker::onQScreenAdded
 			);
 		}
 	}
@@ -70,9 +70,9 @@ void WlOutputTracker::onQScreenAdded(QScreen* screen) {
 			if (this->mOutputs.isEmpty()) {
 				QObject::disconnect(
 				    static_cast<QGuiApplication*>(QGuiApplication::instance()), // NOLINT
-				    nullptr,
+				    &QGuiApplication::screenAdded,
 				    this,
-				    nullptr
+				    &WlOutputTracker::onQScreenAdded
 				);
 			}
 		}
