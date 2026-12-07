@@ -5,6 +5,7 @@
 #include <qdbuserror.h>
 #include <qdbusinterface.h>
 #include <qdbusmetatype.h>
+#include <qdbusservicewatcher.h>
 #include <qdebug.h>
 #include <qlist.h>
 #include <qlogging.h>
@@ -91,6 +92,23 @@ PowerProfiles::PowerProfiles() {
 			} else {
 				qCWarning(logPowerProfiles)
 				    << "Could not start PowerProfilesDaemon. The PowerProfiles service will not work.";
+
+				auto* watcher = new QDBusServiceWatcher(
+				    "org.freedesktop.UPower.PowerProfiles",
+				    this->service->connection(),
+				    QDBusServiceWatcher::WatchForRegistration,
+				    this
+				);
+				QObject::connect(
+				    watcher,
+				    &QDBusServiceWatcher::serviceRegistered,
+				    this,
+				    [this](const QString&) {
+					    qCDebug(logPowerProfiles)
+					        << "PowerProfilesDaemon appeared, reinitializing.";
+					    this->init();
+				    }
+				);
 			}
 		});
 	} else {
