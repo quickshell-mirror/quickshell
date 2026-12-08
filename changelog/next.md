@@ -12,3 +12,5 @@
 - Fixed most broken qml types in qmlls/qmllint for Qt 6.12.
 - Fixed missing thread entry for Pipewire event loop resulting in Pipewire connection failing.
 - Fixed Greetd treating responses for a cancelled session as responses for the next one.
+- Fixed `Toplevel.screens` keeping removed screens after a screen was hotplugged.
+- Fixed `WindowManager.screenProjection()` missing the windowsets of a hotplugged screen until the next workspace change.
