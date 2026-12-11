@@ -12,3 +12,4 @@
 - Fixed most broken qml types in qmlls/qmllint for Qt 6.12.
 - Fixed missing thread entry for Pipewire event loop resulting in Pipewire connection failing.
 - Fixed Greetd treating responses for a cancelled session as responses for the next one.
+- Fixed `BluetoothAdapter.enabled` getting stuck on transitional power states when an adapter is registered while it is still powering on or off.
