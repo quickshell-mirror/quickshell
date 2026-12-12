@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include <qstring.h>
 
 #define POLKIT_AGENT_I_KNOW_API_IS_SUBJECT_TO_CHANGE
