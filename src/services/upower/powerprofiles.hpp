@@ -4,6 +4,7 @@
 
 #include <qcontainerfwd.h>
 #include <qdbusinterface.h>
+#include <qdbusservicewatcher.h>
 #include <qdebug.h>
 #include <qobject.h>
 #include <qproperty.h>
@@ -154,6 +155,10 @@ private:
 	// clang-format on
 
 	QDBusInterface* service = nullptr;
+	QDBusServiceWatcher* watcher = nullptr;
+
+	void onServiceRegistered();
+	void onServiceUnregistered();
 };
 
 ///! Provides access to the Power Profiles service.
