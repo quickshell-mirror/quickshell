@@ -79,6 +79,19 @@ PowerProfiles::PowerProfiles() {
 	    this
 	);
 
+	this->watcher = new QDBusServiceWatcher(
+	    QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
+	    bus,
+	    QDBusServiceWatcher::WatchForOwnerChange,
+	    this
+	);
+	connect(this->watcher, &QDBusServiceWatcher::serviceRegistered, this, [this](const QString&) {
+		this->onServiceRegistered();
+	});
+	connect(this->watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this](const QString&) {
+		this->onServiceUnregistered();
+	});
+
 	if (!this->service->isValid()) {
 		qCDebug(
 		    logPowerProfiles
@@ -101,6 +114,31 @@ PowerProfiles::PowerProfiles() {
 void PowerProfiles::init() {
 	this->properties.setInterface(this->service);
 	this->properties.updateAllViaGetAll();
+}
+
+void PowerProfiles::onServiceRegistered() {
+	if (!this->service->isValid()) {
+		const auto bus = this->service->connection();
+		delete this->service;
+		this->service = new QDBusInterface(
+		    QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
+		    QStringLiteral("/org/freedesktop/UPower/PowerProfiles"),
+		    QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
+		    bus,
+		    this
+		);
+	}
+
+	if (this->service->isValid()) {
+		qCDebug(logPowerProfiles) << "PowerProfiles service appeared, (re)initializing.";
+		this->init();
+	}
+}
+
+void PowerProfiles::onServiceUnregistered() {
+	qCWarning(logPowerProfiles)
+	    << "PowerProfiles service disappeared; profile controls unavailable until it returns.";
+	this->properties.setInterface(nullptr);
 }
 
 void PowerProfiles::setProfile(PowerProfile::Enum profile) {
