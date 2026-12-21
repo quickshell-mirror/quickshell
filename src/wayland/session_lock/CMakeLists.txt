@@ -13,6 +13,10 @@ target_link_libraries(quickshell-wayland-sessionlock PRIVATE
 	wlp-session-lock
 )
 
+if (DBUS)
+	target_link_libraries(quickshell-wayland-sessionlock PRIVATE Qt::DBus)
+endif()
+
 qs_pch(quickshell-wayland-sessionlock SET large)
 
 target_link_libraries(quickshell-wayland PRIVATE quickshell-wayland-sessionlock)

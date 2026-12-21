@@ -149,7 +149,7 @@ void WlSessionLock::realizeLockTarget(WlSessionLock* old) {
 			this->updateSurfaces(false);
 
 			auto wasLocked = this->isLocked();
-			if (!this->manager->lock()) {
+			if (!this->manager->lock(this->mSetLockedHint)) {
 				qWarning() << "Failed to acquire session lock.";
 				this->unlock();
 				return;

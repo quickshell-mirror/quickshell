@@ -65,6 +65,9 @@ class WlSessionLock: public Reloadable {
 	///
 	/// This is set to true once the compositor has confirmed all screens are covered with locks.
 	Q_PROPERTY(bool secure READ isSecure NOTIFY secureStateChanged);
+	/// Update logind's LockedHint for this session. Disabled by default.
+	/// Requires D-Bus support and XDG_SESSION_ID. Changes apply to the next lock.
+	Q_PROPERTY(bool setLockedHint MEMBER mSetLockedHint NOTIFY setLockedHintChanged);
 	/// The surface that will be created for each screen. Must create a @@WlSessionLockSurface$.
 	Q_PROPERTY(QQmlComponent* surface READ surfaceComponent WRITE setSurfaceComponent NOTIFY surfaceComponentChanged);
 	// clang-format on
@@ -89,6 +92,7 @@ public:
 signals:
 	void lockStateChanged();
 	void secureStateChanged();
+	void setLockedHintChanged();
 	void surfaceComponentChanged();
 
 private slots:
@@ -102,6 +106,7 @@ private:
 	SessionLockManager* manager = nullptr;
 	QQmlComponent* mSurfaceComponent = nullptr;
 	QMap<QScreen*, WlSessionLockSurface*> surfaces;
+	bool mSetLockedHint = false;
 	bool lockTarget = false;
 	bool realizing = false;
 	bool awaitingRealization = false;

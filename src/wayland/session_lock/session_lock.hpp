@@ -20,7 +20,7 @@ public:
 	// Returns true if a lock was acquired.
 	// If true is returned the caller must watch the global screen list and create/destroy
 	// windows with an attached LockWindowExtension to match it.
-	bool lock();
+	bool lock(bool setLockedHint);
 
 	// Returns true if the session was locked and is now unlocked.
 	bool unlock();
