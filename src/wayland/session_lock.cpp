@@ -22,35 +22,24 @@
 #include "../window/proxywindow.hpp"
 #include "session_lock/session_lock.hpp"
 
-bool WlSessionLock::exposeDbus() const { return this->mExposeDbus; }
-
-void WlSessionLock::setExposeDbus(bool exposeDbus) {
-	if (this->mExposeDbus == exposeDbus) return;
-	if (this->manager != nullptr) {
-		qWarning() << "WlSessionLock.exposeDbus cannot be changed after initialization.";
-		return;
+WlSessionLock::~WlSessionLock() {
+	if (this->isLocked()) {
+		qCritical() << "Session lock object was destroyed without unlocking. The session will stay "
+		               "locked in case this was accidental.";
+		qCritical() << "Component.onDestruction may be used if this behavior is required, but it may "
+		               "result in a lock failing open.";
 	}
-	this->mExposeDbus = exposeDbus;
-	emit this->exposeDbusChanged();
 }
 
 void WlSessionLock::onReload(QObject* oldInstance) {
 	auto* old = qobject_cast<WlSessionLock*>(oldInstance);
 
-	auto* app = QCoreApplication::instance();
-	auto* guiApp = qobject_cast<QGuiApplication*>(app);
-
-	if (old != nullptr && guiApp != nullptr) {
-		// Ensure we don't leave stale connections to the old instance behind.
-		QObject::disconnect(guiApp, nullptr, old, nullptr);
-	}
-
-	if (old != nullptr && old->manager != nullptr) {
+	if (old != nullptr) {
 		QObject::disconnect(old->manager, nullptr, old, nullptr);
 		this->manager = old->manager;
 		this->manager->setParent(this);
 	} else {
-		this->manager = new SessionLockManager(this->mExposeDbus, this);
+		this->manager = new SessionLockManager(this);
 	}
 
 	// clang-format off
@@ -58,6 +47,9 @@ void WlSessionLock::onReload(QObject* oldInstance) {
 	QObject::connect(this->manager, &SessionLockManager::unlocked, this, &WlSessionLock::secureStateChanged);
 
 	QObject::connect(this->manager, &SessionLockManager::unlocked, this, &WlSessionLock::unlock);
+
+	auto* app = QCoreApplication::instance();
+	auto* guiApp = qobject_cast<QGuiApplication*>(app);
 
 	if (guiApp != nullptr) {
 		QObject::connect(guiApp, &QGuiApplication::primaryScreenChanged, this, &WlSessionLock::onScreensChanged);
@@ -73,9 +65,12 @@ void WlSessionLock::updateSurfaces(bool show, WlSessionLock* old) {
 	auto screens = QGuiApplication::screens();
 
 	screens.removeIf([](QScreen* screen) {
-		if (dynamic_cast<QtWaylandClient::QWaylandScreen*>(screen->handle()) == nullptr) {
+		auto* waylandScreen = dynamic_cast<QtWaylandClient::QWaylandScreen*>(screen->handle());
+		if (waylandScreen == nullptr || waylandScreen->isPlaceholder()
+		    || waylandScreen->output() == nullptr)
+		{
 			qDebug() << "Not creating lock surface for screen" << screen
-			         << "as it is not backed by a wayland screen.";
+			         << "as it is not backed by a valid wayland output.";
 
 			return true;
 		}
@@ -116,7 +111,7 @@ void WlSessionLock::updateSurfaces(bool show, WlSessionLock* old) {
 	}
 
 	if (show) {
-		if (this->manager == nullptr || !this->manager->isLocked()) {
+		if (!this->manager->isLocked()) {
 			qFatal() << "Tried to show lockscreen surfaces without active lock";
 		}
 
@@ -127,45 +122,56 @@ void WlSessionLock::updateSurfaces(bool show, WlSessionLock* old) {
 }
 
 void WlSessionLock::realizeLockTarget(WlSessionLock* old) {
-	if (this->lockTarget) {
-		if (!SessionLockManager::lockAvailable()) {
-			qCritical() << "Cannot start session lock: The current compositor does not support the "
-			               "ext-session-lock-v1 protocol.";
-			this->unlock();
-			return;
+	if (this->realizing || !this->manager) {
+		this->awaitingRealization = true;
+		return;
+	}
+
+	this->realizing = true;
+
+	[&, this]() {
+		if (this->lockTarget) {
+			if (!SessionLockManager::lockAvailable()) {
+				qCritical() << "Cannot start session lock: The current compositor does not support the "
+				               "ext-session-lock-v1 protocol.";
+				this->unlock();
+				return;
+			}
+
+			if (this->mSurfaceComponent == nullptr) {
+				qWarning() << "WlSessionLock.surface is null. Aborting lock.";
+				this->unlock();
+				return;
+			}
+
+			// preload initial surfaces to make the chance of the compositor displaying a blank
+			// frame before the lock surfaces are shown as low as possible.
+			this->updateSurfaces(false);
+
+			auto wasLocked = this->isLocked();
+			if (!this->manager->lock(this->mSetLockedHint)) {
+				qWarning() << "Failed to acquire session lock.";
+				this->unlock();
+				return;
+			}
+
+			this->updateSurfaces(true, old);
+			if (!wasLocked) emit this->lockStateChanged();
+		} else {
+			this->unlock(); // emits lockStateChanged
 		}
+	}();
 
-		if (this->mSurfaceComponent == nullptr) {
-			qWarning() << "WlSessionLock.surface is null. Aborting lock.";
-			this->unlock();
-			return;
-		}
+	this->realizing = false;
 
-		// preload initial surfaces to make the chance of the compositor displaying a blank
-		// frame before the lock surfaces are shown as low as possible.
-		this->updateSurfaces(false, old);
-
-		if (this->manager == nullptr || !this->manager->lock()) {
-			this->lockTarget = false;
-			this->unlock();
-			return;
-		}
-
-		this->updateSurfaces(true, old);
-	} else {
-		this->unlock(); // emits lockStateChanged
+	if (this->awaitingRealization) {
+		this->awaitingRealization = false;
+		this->realizeLockTarget();
 	}
 }
 
 void WlSessionLock::unlock() {
-	if (!this->isLocked()) return;
-
 	this->lockTarget = false;
-
-	// Manager may legitimately be null during early reload/init paths.
-	if (this->manager != nullptr) {
-		this->manager->unlock();
-	}
 
 	for (auto* surface: this->surfaces) {
 		surface->deleteLater();
@@ -173,31 +179,27 @@ void WlSessionLock::unlock() {
 
 	this->surfaces.clear();
 
-	emit this->lockStateChanged();
+	auto wasLocked = this->isLocked();
+	if (this->manager) this->manager->unlock();
+	if (wasLocked) emit this->lockStateChanged();
 }
 
 void WlSessionLock::onScreensChanged() {
-	if (this->manager != nullptr && this->manager->isLocked()) {
+	// Theoretically screens shouldnt be invalidated while realizing, instead in later event loop cycles.
+	if (this->isLocked() && !this->realizing) {
 		this->updateSurfaces(true);
 	}
 }
 
-bool WlSessionLock::isLocked() const {
-	return this->manager == nullptr ? this->lockTarget : this->manager->isLocked();
-}
+bool WlSessionLock::isLocked() const { return this->manager && this->manager->isLocked(); }
 
 bool WlSessionLock::isSecure() const {
 	return this->manager != nullptr && SessionLockManager::isSecure();
 }
 
 void WlSessionLock::setLocked(bool locked) {
-	if (this->isLocked() == locked) return;
+	if (this->lockTarget == locked) return;
 	this->lockTarget = locked;
-
-	if (this->manager == nullptr) {
-		emit this->lockStateChanged();
-		return;
-	}
 
 	this->realizeLockTarget();
 }
@@ -232,6 +234,7 @@ WlSessionLockSurface::WlSessionLockSurface(QObject* parent)
 
 WlSessionLockSurface::~WlSessionLockSurface() {
 	if (this->window != nullptr) {
+		this->window->destroy();
 		this->window->deleteLater();
 	}
 }

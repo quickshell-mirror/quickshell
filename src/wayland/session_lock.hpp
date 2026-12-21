@@ -65,15 +65,19 @@ class WlSessionLock: public Reloadable {
 	///
 	/// This is set to true once the compositor has confirmed all screens are covered with locks.
 	Q_PROPERTY(bool secure READ isSecure NOTIFY secureStateChanged);
+	/// Update logind's LockedHint for this session. Disabled by default.
+	/// Requires D-Bus support and XDG_SESSION_ID. Changes apply to the next lock.
+	Q_PROPERTY(bool setLockedHint MEMBER mSetLockedHint NOTIFY setLockedHintChanged);
 	/// The surface that will be created for each screen. Must create a @@WlSessionLockSurface$.
 	Q_PROPERTY(QQmlComponent* surface READ surfaceComponent WRITE setSurfaceComponent NOTIFY surfaceComponentChanged);
-	Q_PROPERTY(bool exposeDbus READ exposeDbus WRITE setExposeDbus NOTIFY exposeDbusChanged);
 	// clang-format on
 	QML_ELEMENT;
 	Q_CLASSINFO("DefaultProperty", "surface");
 
 public:
 	explicit WlSessionLock(QObject* parent = nullptr): Reloadable(parent) {}
+	~WlSessionLock() override;
+	Q_DISABLE_COPY_MOVE(WlSessionLock);
 
 	void onReload(QObject* oldInstance) override;
 
@@ -85,14 +89,11 @@ public:
 	[[nodiscard]] QQmlComponent* surfaceComponent() const;
 	void setSurfaceComponent(QQmlComponent* surfaceComponent);
 
-	[[nodiscard]] bool exposeDbus() const;
-	void setExposeDbus(bool exposeDbus);
-
 signals:
 	void lockStateChanged();
 	void secureStateChanged();
+	void setLockedHintChanged();
 	void surfaceComponentChanged();
-	void exposeDbusChanged();
 
 private slots:
 	void unlock();
@@ -105,8 +106,10 @@ private:
 	SessionLockManager* manager = nullptr;
 	QQmlComponent* mSurfaceComponent = nullptr;
 	QMap<QScreen*, WlSessionLockSurface*> surfaces;
+	bool mSetLockedHint = false;
 	bool lockTarget = false;
-	bool mExposeDbus = false;
+	bool realizing = false;
+	bool awaitingRealization = false;
 
 	friend class WlSessionLockSurface;
 };
@@ -138,6 +141,7 @@ class WlSessionLockSurface: public Reloadable {
 	/// >     // your content here
 	/// >   }
 	/// > }
+	/// > ```
 	/// > ... but you probably shouldn't make a transparent lock,
 	/// > and most compositors will ignore an attempt to do so.
 	Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged);

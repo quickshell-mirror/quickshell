@@ -6,7 +6,7 @@
 
 class QSWaylandSessionLockManager;
 
-class QSWaylandSessionLock // NOLINT(misc-multiple-inheritance)
+class QSWaylandSessionLock
     : public QObject
     , public QtWayland::ext_session_lock_v1 {
 	Q_OBJECT;
@@ -27,11 +27,10 @@ signals:
 	void compositorLocked();
 	void unlocked();
 
-protected:
+private:
 	void ext_session_lock_v1_locked() override;
 	void ext_session_lock_v1_finished() override;
 
-private:
 	QSWaylandSessionLockManager* manager; // static and not dealloc'd
 
 	// true when the compositor determines the session is locked
