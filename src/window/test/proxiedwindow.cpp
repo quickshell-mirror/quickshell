@@ -3,6 +3,7 @@
 #include <qcoreapplication.h>
 #include <qevent.h>
 #include <qpoint.h>
+#include <qnamespace.h>
 #include <qquickwindow.h>
 #include <qtest.h>
 #include <qtestcase.h>
