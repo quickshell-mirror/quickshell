@@ -8,6 +8,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    defaults:
+      run:
+        # Every run step below executes inside the flake's dev shell.
+        shell: nix develop --command bash -eo pipefail {0}
     steps:
       - uses: actions/checkout@v4
       # Use cachix action over detsys for testing with act.
@@ -16,7 +20,6 @@ jobs:
       - uses: DeterminateSystems/magic-nix-cache-action@main
         with:
           use-flakehub: false
-      - uses: nicknovitski/nix-develop@v1
 
       - name: Check formatting
         run: clang-format -Werror --dry-run src/**/*.{cpp,hpp}
