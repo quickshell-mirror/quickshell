@@ -29,6 +29,14 @@ QImage DBusNotificationImage::createImage() const {
 }
 
 const QDBusArgument& operator>>(const QDBusArgument& argument, DBusNotificationImage& pixmap) {
+	// Reading a value of another type aborts in libdbus.
+	if (argument.currentSignature() != "(iiibiiay)") {
+		qCWarning(logNotifications) << "Unable to parse pixmap as its type is incorrect. Got"
+		                            << argument.currentSignature() << "expected (iiibiiay)";
+		pixmap.data.clear();
+		return argument;
+	}
+
 	argument.beginStructure();
 	argument >> pixmap.width;
 	argument >> pixmap.height;
