@@ -12,3 +12,6 @@
 - Fixed most broken qml types in qmlls/qmllint for Qt 6.12.
 - Fixed missing thread entry for Pipewire event loop resulting in Pipewire connection failing.
 - Fixed Greetd treating responses for a cancelled session as responses for the next one.
+- Fixed a crash when a notification sends image data smaller than its claimed size.
+- Fixed notification images with padded rows being displayed incorrectly.
+- Fixed notifications with invalid image data not falling back to their image path.
