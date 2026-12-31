@@ -134,6 +134,8 @@ public:
 	Q_INVOKABLE void scroll(qint32 delta, bool horizontal) const;
 	/// Display a platform menu at the given location relative to the parent window.
 	Q_INVOKABLE void display(QObject* parentWindow, qint32 relativeX, qint32 relativeY);
+	/// Ask the item to display a context menu. Used when the item has context menu action but does not provide its content. x and y are in screen coordinates.
+	Q_INVOKABLE void contextMenu(qint32 x, qint32 y);
 
 	[[nodiscard]] bool isValid() const;
 	[[nodiscard]] bool isReady() const;
