@@ -43,6 +43,7 @@ qt_add_library(quickshell-core STATIC
 	toolsupport.cpp
 	streamreader.cpp
 	debuginfo.cpp
+	fzy.cpp
 )
 
 qt_add_qml_module(quickshell-core
